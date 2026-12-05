@@ -55,8 +55,9 @@ The source keeps to what old MSVC accepts: declarations first, no `inline` or `r
 (macros where they help), no `//` comments, 64-bit integers.  The SIMD kernels are compiled once
 per instruction set with target attributes (gcc, clang), as kcb does, and the encoder picks the
 best one the CPU has when it is created.  MSVC has no target attributes, so a `cl` build has only
-the SSE2 kernel, or the one `/arch` selects, which the whole binary then needs.  kcb has no NEON
-or VSX transpose: on those machines the bit transpose is its portable C code.
+the SSE2 kernel, or the one `/arch` selects, which the whole binary then needs.  On AArch64,
+`src/bitshuf_kcb.c` selects `src/bitshuf_neon.h` (ARMv8.0-A NEON intrinsics); `kcb` has no VSX
+transpose, so POWER builds use its portable C code.
 
 ## Decoder compatibility floor
 
