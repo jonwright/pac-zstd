@@ -37,7 +37,11 @@ $(BUILD)/lz4.o: $(TP)/lz4/lib/lz4.c
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -fPIC -c $< -o $@
 
-$(BUILD)/kcb.o: $(TP)/kcb/src/bitshuffle.c
+$(BUILD)/kcb.o: src/bitshuf_kcb.c src/bitshuf_neon.h $(TP)/kcb/src/bitshuffle.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -std=gnu99 -fPIC -c $< -o $@
+
+$(BUILD)/kcb_ref.o: $(TP)/kcb/src/bitshuffle.c
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -std=gnu99 -fPIC -c $< -o $@
 
@@ -61,6 +65,9 @@ $(BUILD)/libpacbench.so: bench/ref_codec.c $(BUILD)/pac.o $(DEP_OBJ)
 $(BUILD)/test_pac: tests/test_pac.c $(BUILD)/libpac.a
 	$(CC) $(CFLAGS) $(WARN) $(LDFLAGS) -Isrc $(INC) $< $(BUILD)/libpac.a -o $@ -lm
 
+$(BUILD)/test_bitshuf_neon: tests/test_bitshuf_neon.c src/bitshuf_neon.h $(BUILD)/kcb_ref.o
+	$(CC) $(CFLAGS) $(WARN) $(LDFLAGS) -std=gnu99 -Isrc -I$(TP)/kcb/src $< $(BUILD)/kcb_ref.o -o $@
+
 $(BUILD)/gen_compat_corpus: tests/gen_compat_corpus.c tests/compat_format.h $(BUILD)/libpac.a
 	$(CC) $(CFLAGS) $(WARN) $(LDFLAGS) -Isrc $(INC) $< $(BUILD)/libpac.a -o $@ -lm
 
@@ -83,7 +90,8 @@ check-compat:
 check-compat-matrix:
 	CC="$(CC)" COMPAT_MATRIX=1 bash tests/check_compat.sh
 
-check: $(BUILD)/test_pac
+check: $(BUILD)/test_pac $(BUILD)/test_bitshuf_neon
+	$(BUILD)/test_bitshuf_neon
 	$(BUILD)/test_pac
 
 check-c89:
