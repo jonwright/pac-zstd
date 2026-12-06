@@ -47,10 +47,9 @@ zstd:
   1.5.7.
 - **lz4**: `lz4.h`, any version, used by the repack to decode the input.  Tested with 1.9.3
   (bitshuffle 0.4.0's bundled version), 1.9.4, 1.10.0 and `dev`.
-- **A bit transpose** with the signature of `bitshuf_encode_block` of
-  [kcb](https://github.com/kalcutter/bitshuffle): define `PAC_WITH_NEOSHUF` to use
+- **A bit transpose**: define `PAC_WITH_NEOSHUF` to use
   [neoshuf](https://github.com/jonwright/neoshuf)'s `neoshuf_encode_block`, or pass your own
-  with `pac_set_transpose()`.  `pac_repack_chunk` needs none.
+  with the same signature to `pac_set_transpose()`.  `pac_repack_chunk` needs none.
 
 The source keeps to what old MSVC accepts: declarations first, no `inline` or `restrict` keywords
 (macros where they help), no `//` comments, 64-bit integers.  The SIMD kernels are compiled once
