@@ -113,7 +113,7 @@ jobs:
           cl /nologo /O2 /W3 /Isrc /Ithird_party\zstd\lib /Ithird_party\lz4\lib tests\test_pac.c build\*.obj /Febuild\test_pac.exe || exit /b 1
           build\test_pac.exe 1 20 quick
 
-  # 2022+ decoder compatibility (bitshuffle 0.4.0 + zstd v1.5.2 + lz4 v1.9.3, lz4 v1.10.0) and clean-room Go decoders
+  # 2022+ decoder compatibility (bitshuffle 0.4.0 + zstd v1.5.2 + lz4 v1.9.3, lz4 v1.11.1) and clean-room Go decoders
   compat:
     runs-on: ubuntu-latest
     steps:

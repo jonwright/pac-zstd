@@ -44,9 +44,9 @@ zstd:
 - **zstd** must be built in, not linked from the system's shared library: the encoder includes
   `zstd.h` with `ZSTD_STATIC_LINKING_ONLY` and needs `ZSTD_compressSequences`, explicit block
   delimiters and repcode resolution, which zstd keeps in its experimental API.  Tested with zstd
-  1.5.7.
+  1.6.0; 1.5.7 also works.
 - **lz4**: `lz4.h`, any version, used by the repack to decode the input.  Tested with 1.9.3
-  (bitshuffle 0.4.0's bundled version), 1.9.4, 1.10.0 and `dev`.
+  (bitshuffle 0.4.0's bundled version), 1.9.4, 1.10.0, 1.11.1 and `dev`.
 - **A bit transpose**: define `PAC_WITH_NEOSHUF` to use
   [neoshuf](https://github.com/jonwright/neoshuf)'s `neoshuf_encode_block`, or pass your own
   with the same signature to `pac_set_transpose()`.  `pac_repack_chunk` needs none.
@@ -65,7 +65,7 @@ Written bitshuffle-zstd chunks target existing readers down to **bitshuffle 0.4.
 2022-02-24, the first bitshuffle release with Zstandard support) with the zstd commit it bundles,
 **`18d02cbf`** (`v1.4.7-403`; hence `zstd 1.4.7+`), and **LZ4 1.9.x**.  `make check-compat` runs this floor (`zstd 18d02cbf`, plus `bitshuffle
 0.4.0 as released`: its `src/`, its bundled `lz4/`, and the zstd commit it pins); the offline matrix
-(`COMPAT_MATRIX=1 make check-compat-matrix`) sweeps every zstd release `v1.4.7` .. `v1.5.7` plus
+(`COMPAT_MATRIX=1 make check-compat-matrix`) sweeps every zstd release `v1.4.7` .. `v1.6.0` plus
 `dev`, and every recent lz4.
 
 The decoder versions tested each have an errata note that the encoder avoids:

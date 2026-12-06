@@ -7,10 +7,10 @@
 #
 # Two modes:
 #   * default (make check-compat, what CI runs): the stable 2022 "floor" set only -- zstd 18d02cbf
-#     (the commit bitshuffle 0.4.0 pins) and lz4 v1.9.3 + v1.10.0. Deterministic, no git HEADs, few
+#     (the commit bitshuffle 0.4.0 pins) and lz4 v1.9.3 + v1.11.1. Deterministic, no git HEADs, few
 #     downloads.
 #   * full matrix (make check-compat-matrix, COMPAT_MATRIX=1): every zstd release from v1.4.7 to the
-#     latest plus the git HEAD (facebook/zstd dev), and every recent lz4 release (1.9.2 .. 1.10.0)
+#     latest plus the git HEAD (facebook/zstd dev), and every recent lz4 release (1.9.2 .. 1.11.1)
 #     plus the git HEAD (lz4/lz4 dev). Downloads whole trees and tests the non-deterministic dev
 #     HEADs, so it is intentionally run OFFLINE, never in CI.
 set -uo pipefail
@@ -33,12 +33,12 @@ BSHUF_ZSTD_PIN="18d02cbf"
 # Select the version sweep. Default = the CI-safe floor; COMPAT_MATRIX=1 = the full offline matrix.
 # (There is no zstd v1.5.3 release.)
 if [ "${COMPAT_MATRIX:-0}" = "1" ]; then
-    ZSTD_FLOOR="$BSHUF_ZSTD_PIN 1.4.7 1.4.8 1.4.9 1.5.0 1.5.1 1.5.2 1.5.4 1.5.5 1.5.6 1.5.7 dev"
-    LZ4_FLOOR="1.9.2 1.9.3 1.9.4 1.10.0 dev"
+    ZSTD_FLOOR="$BSHUF_ZSTD_PIN 1.4.7 1.4.8 1.4.9 1.5.0 1.5.1 1.5.2 1.5.4 1.5.5 1.5.6 1.5.7 1.6.0 dev"
+    LZ4_FLOOR="1.9.2 1.9.3 1.9.4 1.10.0 1.11.0 1.11.1 dev"
     MODE="full matrix"
 else
     ZSTD_FLOOR="$BSHUF_ZSTD_PIN"
-    LZ4_FLOOR="1.9.3 1.10.0"
+    LZ4_FLOOR="1.9.3 1.11.1"
     MODE="floor"
 fi
 ZSTD_VERSIONS="${ZSTD_VERSIONS:-$ZSTD_FLOOR}"

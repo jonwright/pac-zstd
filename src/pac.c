@@ -754,7 +754,8 @@ static size_t pac_encode_block(pac_encoder *enc, unsigned char *dst, size_t cap,
         return pac_emit_lz4(enc->seq, ns, enc->tmp, n, dst, cap);
     }
     if (cap < ZSTD_FRAMEHEADERSIZE_MAX)
-        return 0; /* zstd 1.5.7 ZSTD_compressSequences omits FORWARD_IF_ERROR on ZSTD_writeFrameHeader */
+        return 0; /* room for a frame header: the raw-prefix path below
+                   * writes one unchecked (zstd <= 1.5.7 also lacked the check) */
     if (!pac_ensure_wl(enc, n)) /* the window must reach one plane back, whatever zstd would pick */
         return 0;
     if (n >= 8192 && plane >= 2048 && zero_from > 0) {
