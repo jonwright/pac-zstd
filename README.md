@@ -11,7 +11,7 @@ dectris/compression and bslz4_to_sparse read them unchanged.  Only the encoder i
   bitshuffle-lz4 (8 kB blocks) that detectors write today, at about the same speed on one core.
 - **Repacking detector files** from lz4 (8 kB) to zstd (248 kB) needs no bit transpose: up to
   twice as fast as decoding and writing stock zstd, with smaller files (table below).
-- **Against stock zstd level 2** with the same bit transpose: 1.2 to 1.6 times faster, 13 to 27 %
+- **Against stock zstd level 2** with the same bit transpose: 1.2 to 1.7 times faster, 13 to 27 %
   smaller on sparse frames, 5 % on dense ones.
 - One C file in the C89 subset, with SSE2, AVX2, AVX-512, VSX and NEON kernels.
 - The same parser can also write bitshuffle-lz4 ("pac lz4": 1.1 to 1.5 times faster than stock
@@ -25,7 +25,7 @@ on sparse ones it is faster than every level.
 
 ![pac zstd against every zstd level, compression ratio against encode speed](docs/levels.png)
 
-The dashed line is stock bitshuffle-zstd (kcb transpose, then `ZSTD_compressCCtx`) at every level from
+The dashed line is stock bitshuffle-zstd (neoshuf transpose, then `ZSTD_compressCCtx`) at every level from
 -20 to 22; the diamond is pac zstd.  248 kB blocks, one core, detector gaps set to 2^n-1.  The
 figure shows the uint16 frames; uint32 gives the same picture and is in the table.  The speed axis
 is linear and starts at 1/10 of the fastest encoder in each panel; the slower levels are in the
@@ -128,7 +128,7 @@ offsets and nothing else, in one pass with SIMD compares.
 ## Use
 
     git submodule update --init
-    make              # build/libpac.a and build/libpac.so, with lz4, zstd and kcb inside
+    make              # build/libpac.a and build/libpac.so, with lz4, zstd and neoshuf inside
     make check        # round trips on every instruction set this CPU has
 
 The library has two jobs, both producing one HDF5 chunk in the bitshuffle format (filter 32008):
@@ -231,8 +231,10 @@ This is an encoder for other people's format, built on other people's code.  Ple
    in high performance computing", Astronomy and Computing 12, 181-190 (2015),
    https://doi.org/10.1016/j.ascom.2015.07.002
 2. DECTRIS, whose detectors write bitshuffle-lz4 and made it the common format for diffraction
-   frames: the SIMD bit transpose used here ("kcb"), K. Conley,
-   https://github.com/kalcutter/bitshuffle; and https://github.com/dectris/compression.
+   frames: the SIMD bit transpose kcb, K. Conley, https://github.com/kalcutter/bitshuffle; and
+   https://github.com/dectris/compression.  pac uses neoshuf
+   (https://github.com/jonwright/neoshuf), whose x86 kernels derive from kcb and which adds NEON
+   and VSX.
 3. LZ4, Y. Collet, https://github.com/lz4/lz4
 4. Zstandard, Y. Collet and Meta Platforms, https://github.com/facebook/zstd
 5. H. J. Bernstein and J. Jakoncic, "Investigation of fast and efficient lossless compression

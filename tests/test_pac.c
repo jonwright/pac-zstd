@@ -1,6 +1,6 @@
 /*
  * Tests of pac-zstd: every chunk it writes is decoded with the
- * reference pieces (LZ4_decompress_safe or ZSTD_decompress, then kcb's bit
+ * reference pieces (LZ4_decompress_safe or ZSTD_decompress, then neoshuf's bit
  * untranspose) and compared with the pixels.
  *
  *     test_pac [seed [rounds [quick]]]     quick: small inputs only (for slow machines)
@@ -18,8 +18,8 @@
 #include "pac.h"
 #include "zstd.h"
 
-extern int bitshuf_encode_block(char *out, const char *in, char *scratch, size_t size, size_t elem_size);
-extern int bitshuf_decode_block(char *out, const char *in, char *scratch, size_t size, size_t elem_size);
+extern int neoshuf_encode_block(char *out, const char *in, char *scratch, size_t size, size_t elem_size);
+extern int neoshuf_decode_block(char *out, const char *in, char *scratch, size_t size, size_t elem_size);
 
 static uint64_t rng_state = 1;
 static uint64_t rng(void)
@@ -82,7 +82,7 @@ static long ref_decode(int codec, const unsigned char *c, size_t csize, size_t e
             if (got != nb)
                 goto bad;
             pos += cs;
-            bitshuf_decode_block((char *) out + done, tmp, scratch, nb / elem, elem);
+            neoshuf_decode_block((char *) out + done, tmp, scratch, nb / elem, elem);
         }
         if (left) {
             if (csize - pos < left)
@@ -112,7 +112,7 @@ static size_t stock_encode(int codec, unsigned char *dst, const unsigned char *s
         size_t b = size - done < block ? size - done : block;
         size_t left = b % (8 * elem), nb = b - left, c;
         if (nb) {
-            bitshuf_encode_block(tmp, (const char *) src + done, scratch, nb / elem, elem);
+            neoshuf_encode_block(tmp, (const char *) src + done, scratch, nb / elem, elem);
             if (codec == PAC_LZ4)
                 c = (size_t) LZ4_compress_default(tmp, (char *) dst + n + 4, (int) nb, LZ4_compressBound((int) nb));
             else

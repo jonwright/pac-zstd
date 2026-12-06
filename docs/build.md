@@ -5,7 +5,7 @@ The API is documented in [src/pac.h](../src/pac.h); the README has an annotated 
 ## Build and test
 
     git submodule update --init
-    make              # build/libpac.a and build/libpac.so, with lz4, zstd and kcb inside;
+    make              # build/libpac.a and build/libpac.so, with lz4, zstd and neoshuf inside;
                       # build/libpacbench.so for the scripts in bench/
     make check        # about 300000 round trips, on every instruction set this CPU has
     build/test_pac 1 5 quick     # the same on small inputs only, for slow machines
@@ -48,16 +48,17 @@ zstd:
 - **lz4**: `lz4.h`, any version, used by the repack to decode the input.  Tested with 1.9.3
   (bitshuffle 0.4.0's bundled version), 1.9.4, 1.10.0 and `dev`.
 - **A bit transpose** with the signature of `bitshuf_encode_block` of
-  [kcb](https://github.com/kalcutter/bitshuffle): define `PAC_WITH_KCB` to use that one, or pass
-  your own with `pac_set_transpose()`.  `pac_repack_chunk` needs none.
+  [kcb](https://github.com/kalcutter/bitshuffle): define `PAC_WITH_NEOSHUF` to use
+  [neoshuf](https://github.com/jonwright/neoshuf)'s `neoshuf_encode_block`, or pass your own
+  with `pac_set_transpose()`.  `pac_repack_chunk` needs none.
 
 The source keeps to what old MSVC accepts: declarations first, no `inline` or `restrict` keywords
 (macros where they help), no `//` comments, 64-bit integers.  The SIMD kernels are compiled once
-per instruction set with target attributes (gcc, clang), as kcb does, and the encoder picks the
-best one the CPU has when it is created.  MSVC has no target attributes, so a `cl` build has only
-the SSE2 kernel, or the one `/arch` selects, which the whole binary then needs.  On AArch64,
-`src/bitshuf_kcb.c` selects `src/bitshuf_neon.h` (ARMv8.0-A NEON intrinsics); `kcb` has no VSX
-transpose, so POWER builds use its portable C code.
+per instruction set with target attributes (gcc, clang), as kcb's bitshuffle.c does, and the
+encoder picks the best one the CPU has when it is created.  MSVC has no target attributes, so a `cl` build has only
+the SSE2 kernel, or the one `/arch` selects, which the whole binary then needs.  neoshuf picks its
+own transpose at run time (AVX-512, AVX2, SSE2, NEON, VSX or portable C); under MSVC it needs its
+multi-TU build for more than SSE2.
 
 ## Decoder compatibility floor
 

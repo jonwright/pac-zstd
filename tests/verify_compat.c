@@ -5,7 +5,7 @@
  *   -DCOMPAT_USE_BSHUF    : bitshuffle 0.4.0 (bshuf_decompress_zstd / _lz4)
  *                           linked against zstd v1.5.2 and lz4 v1.9.3
  *   -DCOMPAT_USE_LZ4_ONLY : external LZ4_decompress_safe (e.g. lz4 v1.10.0)
- *                           + kcb bitshuf_decode_block
+ *                           + neoshuf decode_block
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 Jon Wright, ESRF.
@@ -24,7 +24,7 @@
 #include "bitshuffle.h"
 #elif defined(COMPAT_USE_LZ4_ONLY)
 #include "lz4.h"
-extern int bitshuf_decode_block(char *out, const char *in, char *scratch, size_t size,
+extern int neoshuf_decode_block(char *out, const char *in, char *scratch, size_t size,
                                 size_t elem_size);
 #else
 #error "Define COMPAT_USE_BSHUF or COMPAT_USE_LZ4_ONLY"
@@ -132,7 +132,7 @@ static int verify_case(const char *name, uint32_t codec, uint32_t elem, uint32_t
                     break;
                 }
                 pos += cs;
-                bitshuf_decode_block((char *) out + done, tmp, scratch, nb / elem, elem);
+                neoshuf_decode_block((char *) out + done, tmp, scratch, nb / elem, elem);
             }
             if (left) {
                 if (chunk_size - pos < left) {

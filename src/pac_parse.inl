@@ -8,12 +8,27 @@
  */
 
 #if PAC_ISA == 4
-/* bit k set: byte k of a equals byte k of b (AArch64 NEON) */
-static PAC_INLINE unsigned pac_eq16_neon(const unsigned char *a, const unsigned char *b)
+/* AArch64 NEON has no movemask.  64 compares -> 64-bit mask with one bit per byte: weight each
+ * byte by its bit, then three rounds of pairwise adds (as simdjson does); 16 compares -> 4 bits
+ * per byte with a shift-right-narrow (match_len only needs the first mismatch). */
+static PAC_INLINE pac_u64 pac_mask64_neon(const unsigned char *a, const unsigned char *b)
 {
     static const unsigned char weights[16] = {1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4, 8, 16, 32, 64, 128};
-    uint8x16_t t = vandq_u8(vceqq_u8(vld1q_u8(a), vld1q_u8(b)), vld1q_u8(weights));
-    return (unsigned) vaddv_u8(vget_low_u8(t)) | ((unsigned) vaddv_u8(vget_high_u8(t)) << 8);
+    const uint8x16_t w = vld1q_u8(weights);
+    uint8x16_t t0 = vandq_u8(vceqq_u8(vld1q_u8(a), vld1q_u8(b)), w);
+    uint8x16_t t1 = vandq_u8(vceqq_u8(vld1q_u8(a + 16), vld1q_u8(b + 16)), w);
+    uint8x16_t t2 = vandq_u8(vceqq_u8(vld1q_u8(a + 32), vld1q_u8(b + 32)), w);
+    uint8x16_t t3 = vandq_u8(vceqq_u8(vld1q_u8(a + 48), vld1q_u8(b + 48)), w);
+    uint8x16_t s = vpaddq_u8(vpaddq_u8(t0, t1), vpaddq_u8(t2, t3));
+    s = vpaddq_u8(s, s);
+    return (pac_u64) vgetq_lane_u64(vreinterpretq_u64_u8(s), 0);
+}
+
+/* 4 bits per byte: nibble k is 0xf when a[k] == b[k] */
+static PAC_INLINE pac_u64 pac_mask16x4_neon(const unsigned char *a, const unsigned char *b)
+{
+    uint8x16_t c = vceqq_u8(vld1q_u8(a), vld1q_u8(b));
+    return (pac_u64) vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(c), 4)), 0);
 }
 #elif PAC_ISA == 5
 /* bit k set: byte k of a equals byte k of b (POWER8 VSX, little endian): the bit permute
@@ -32,15 +47,13 @@ static PAC_INLINE unsigned pac_eq16_vsx(const unsigned char *a, const unsigned c
 /* bit k set: s[k] == s[k - d], for k in 0..63 */
 PAC_TARGET static PAC_INLINE pac_u64 PAC_NAME(eq64)(const unsigned char *s, size_t d)
 {
-#if PAC_ISA == 4 || PAC_ISA == 5
+#if PAC_ISA == 4
+    return pac_mask64_neon(s, s - d);
+#elif PAC_ISA == 5
     pac_u64 m = 0;
     int k;
     for (k = 0; k < 4; k++)
-#if PAC_ISA == 4
-        m |= (pac_u64) pac_eq16_neon(s + 16 * k, s + 16 * k - d) << (16 * k);
-#else
         m |= (pac_u64) pac_eq16_vsx(s + 16 * k, s + 16 * k - d) << (16 * k);
-#endif
     return m;
 #elif PAC_ISA == 3
     return (pac_u64) _mm512_cmpeq_epi8_mask(_mm512_loadu_si512((const void *) s),
@@ -107,13 +120,17 @@ PAC_TARGET static PAC_INLINE size_t PAC_NAME(match_len)(const unsigned char *a,
         b += 32;
     }
 #endif
-#if PAC_ISA == 4 || PAC_ISA == 5
-    while ((size_t) (end - a) >= 16) {
 #if PAC_ISA == 4
-        unsigned m = pac_eq16_neon(a, b);
-#else
+    while ((size_t) (end - a) >= 16) {
+        pac_u64 m = pac_mask16x4_neon(a, b);
+        if (~m)
+            return (size_t) (a - a0) + (size_t) (pac_ctz64(~m) >> 2);
+        a += 16;
+        b += 16;
+    }
+#elif PAC_ISA == 5
+    while ((size_t) (end - a) >= 16) {
         unsigned m = pac_eq16_vsx(a, b);
-#endif
         if (m != 0xffffU)
             return (size_t) (a - a0) + (size_t) pac_ctz64((pac_u64) (~m & 0xffffU));
         a += 16;

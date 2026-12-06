@@ -9,7 +9,7 @@ frames (first, middle, last):
     to zstd and to lz4, and the pixels through pac_compress_chunk;
   - stored any other way: the pixels (read by h5py) through pac_compress_chunk, zstd and lz4.
 
-Each result is decoded with the reference decoder (LZ4 or zstd, then kcb's untranspose) and compared
+Each result is decoded with the reference decoder (LZ4 or zstd, then neoshuf's untranspose) and compared
 with the pixels.  Prints one line per dataset and a summary; the exit code is the number of
 failures.  Needs numpy, h5py, hdf5plugin and build/libpacbench.so (make).
 """

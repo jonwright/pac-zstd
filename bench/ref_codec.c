@@ -1,9 +1,9 @@
 /*
  * The reference codec of the benchmarks: the usual way to write and read a
  * bitshuffle HDF5 chunk, from the same vendored libraries as the encoder
- * under test.  "stock" encode = kcb bit transpose, then LZ4_compress_default
+ * under test.  "stock" encode = neoshuf bit transpose, then LZ4_compress_default
  * or ZSTD_compressCCtx on each block; decode = LZ4_decompress_safe or
- * ZSTD_decompress, then kcb bit untranspose.  So a stock chunk and a pac chunk
+ * ZSTD_decompress, then neoshuf bit untranspose.  So a stock chunk and a pac chunk
  * differ only in how the transposed block is compressed.
  *
  * One thread only (static buffers).
@@ -17,8 +17,8 @@
 #include "lz4.h"
 #include "zstd.h"
 
-extern int bitshuf_encode_block(char *out, const char *in, char *scratch, size_t size, size_t elem_size);
-extern int bitshuf_decode_block(char *out, const char *in, char *scratch, size_t size, size_t elem_size);
+extern int neoshuf_encode_block(char *out, const char *in, char *scratch, size_t size, size_t elem_size);
+extern int neoshuf_decode_block(char *out, const char *in, char *scratch, size_t size, size_t elem_size);
 
 static char *tmp, *scratch;
 static size_t cap_block;
@@ -70,7 +70,7 @@ size_t ref_encode(int codec, int level, unsigned char *dst, size_t cap, const un
         if (nb) {
             if (cap - n < 4)
                 return 0;
-            bitshuf_encode_block(tmp, (const char *) src + done, scratch, nb / elem, elem);
+            neoshuf_encode_block(tmp, (const char *) src + done, scratch, nb / elem, elem);
             if (codec == 1) {
                 int r = LZ4_compress_default(tmp, (char *) dst + n + 4, (int) nb, (int) (cap - n - 4));
                 c = r > 0 ? (size_t) r : 0;
@@ -133,7 +133,7 @@ size_t ref_decode(int codec, const unsigned char *c, size_t csize, size_t elem, 
             if (got != nb)
                 return 0;
             pos += cs;
-            bitshuf_decode_block((char *) out + done, tmp, scratch, nb / elem, elem);
+            neoshuf_decode_block((char *) out + done, tmp, scratch, nb / elem, elem);
         }
         if (left) {
             if (csize - pos < left)
@@ -146,7 +146,7 @@ size_t ref_decode(int codec, const unsigned char *c, size_t csize, size_t elem, 
     return pos == csize ? (size_t) total : 0;
 }
 
-/* The bit transpose alone, as an encoder does it: kcb's bitshuf_encode_block on
+/* The bit transpose alone, as an encoder does it: neoshuf_encode_block on
  * each block of `block` bytes of src, into dst (size bytes; the remainder of a
  * block that is not a multiple of 8 elements is copied).  The ceiling for the
  * speed of any bitshuffle encoder.  Returns size, 0 on error. */
@@ -159,7 +159,7 @@ size_t ref_transpose(unsigned char *dst, const unsigned char *src, size_t size, 
         size_t b = size - done < block ? size - done : block;
         size_t left = b % (8 * elem), nb = b - left;
         if (nb)
-            bitshuf_encode_block((char *) dst + done, (const char *) src + done, scratch, nb / elem, elem);
+            neoshuf_encode_block((char *) dst + done, (const char *) src + done, scratch, nb / elem, elem);
         if (left)
             memcpy(dst + done + nb, src + done + nb, left);
         done += b;

@@ -1,6 +1,6 @@
 # pac-zstd: the library, its tests and the checks.
 #
-#   make               libpac.a and libpac.so (with lz4, zstd and kcb inside), libpacbench.so for bench/
+#   make               libpac.a and libpac.so (with lz4, zstd and neoshuf inside), libpacbench.so for bench/
 #   make check         the tests, for every instruction set this CPU has
 #   make check-c89     src/pac.c as strict C89 and as C++98
 #   make check-asan    the tests under the address and undefined-behaviour sanitizers
@@ -18,7 +18,7 @@ TP = third_party
 INC = -isystem $(TP)/zstd/lib -isystem $(TP)/lz4/lib
 ZSTD_SRC = $(wildcard $(TP)/zstd/lib/common/*.c $(TP)/zstd/lib/compress/*.c $(TP)/zstd/lib/decompress/*.c)
 ZSTD_DEF = -DZSTD_DISABLE_ASM=1 -DZSTD_LEGACY_SUPPORT=0
-DEP_OBJ = $(patsubst $(TP)/zstd/lib/%.c,$(BUILD)/zstd/%.o,$(ZSTD_SRC)) $(BUILD)/lz4.o $(BUILD)/kcb.o
+DEP_OBJ = $(patsubst $(TP)/zstd/lib/%.c,$(BUILD)/zstd/%.o,$(ZSTD_SRC)) $(BUILD)/lz4.o $(BUILD)/neoshuf.o
 WARN = -Wall -Wextra -Wno-unused-function
 FUZZ_CC ?= clang
 FUZZ_TIME ?= 60
@@ -37,17 +37,13 @@ $(BUILD)/lz4.o: $(TP)/lz4/lib/lz4.c
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -fPIC -c $< -o $@
 
-$(BUILD)/kcb.o: src/bitshuf_kcb.c src/bitshuf_neon.h $(TP)/kcb/src/bitshuffle.c
+$(BUILD)/neoshuf.o: $(TP)/neoshuf/src/neoshuf.c $(wildcard $(TP)/neoshuf/src/*.h $(TP)/neoshuf/include/*.h)
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) -std=gnu99 -fPIC -c $< -o $@
-
-$(BUILD)/kcb_ref.o: $(TP)/kcb/src/bitshuffle.c
-	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) -std=gnu99 -fPIC -c $< -o $@
+	$(CC) $(CFLAGS) -std=c99 -fPIC -I$(TP)/neoshuf/include -I$(TP)/neoshuf/src -c $< -o $@
 
 $(BUILD)/pac.o: src/pac.c src/pac.h src/pac_parse.inl
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $(WARN) $(PACFLAGS) -fPIC -DPAC_WITH_KCB $(INC) -c $< -o $@
+	$(CC) $(CFLAGS) $(WARN) $(PACFLAGS) -fPIC -DPAC_WITH_NEOSHUF $(INC) -c $< -o $@
 
 $(BUILD)/libdeps.a: $(DEP_OBJ)
 	$(AR) rcs $@ $^
@@ -65,9 +61,6 @@ $(BUILD)/libpacbench.so: bench/ref_codec.c $(BUILD)/pac.o $(DEP_OBJ)
 $(BUILD)/test_pac: tests/test_pac.c $(BUILD)/libpac.a
 	$(CC) $(CFLAGS) $(WARN) $(LDFLAGS) -Isrc $(INC) $< $(BUILD)/libpac.a -o $@ -lm
 
-$(BUILD)/test_bitshuf_neon: tests/test_bitshuf_neon.c src/bitshuf_neon.h $(BUILD)/kcb_ref.o
-	$(CC) $(CFLAGS) $(WARN) $(LDFLAGS) -std=gnu99 -Isrc -I$(TP)/kcb/src $< $(BUILD)/kcb_ref.o -o $@
-
 $(BUILD)/gen_compat_corpus: tests/gen_compat_corpus.c tests/compat_format.h $(BUILD)/libpac.a
 	$(CC) $(CFLAGS) $(WARN) $(LDFLAGS) -Isrc $(INC) $< $(BUILD)/libpac.a -o $@ -lm
 
@@ -75,8 +68,8 @@ $(BUILD)/edu_zstd.o: $(TP)/zstd/doc/educational_decoder/zstd_decompress.c
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -std=c99 -DZDEC_NO_DICTIONARY -DZDEC_NO_MESSAGE -I$(TP)/zstd/doc/educational_decoder -c $< -o $@
 
-$(BUILD)/check_rfc: tests/check_rfc.c tests/compat_format.h $(BUILD)/edu_zstd.o $(BUILD)/kcb.o
-	$(CC) $(CFLAGS) $(WARN) $(LDFLAGS) -std=c99 -I$(TP)/zstd/doc/educational_decoder $< $(BUILD)/edu_zstd.o $(BUILD)/kcb.o -o $@ -lm
+$(BUILD)/check_rfc: tests/check_rfc.c tests/compat_format.h $(BUILD)/edu_zstd.o $(BUILD)/neoshuf.o
+	$(CC) $(CFLAGS) $(WARN) $(LDFLAGS) -std=c99 -I$(TP)/zstd/doc/educational_decoder $< $(BUILD)/edu_zstd.o $(BUILD)/neoshuf.o -o $@ -lm
 
 check-rfc: $(BUILD)/gen_compat_corpus $(BUILD)/check_rfc
 	$(BUILD)/gen_compat_corpus $(BUILD)/compat_corpus.bin
@@ -90,14 +83,13 @@ check-compat:
 check-compat-matrix:
 	CC="$(CC)" COMPAT_MATRIX=1 bash tests/check_compat.sh
 
-check: $(BUILD)/test_pac $(BUILD)/test_bitshuf_neon
-	$(BUILD)/test_bitshuf_neon
+check: $(BUILD)/test_pac
 	$(BUILD)/test_pac
 
 check-c89:
 	@mkdir -p $(BUILD)
 	$(CC) -std=c89 -pedantic-errors -Wall -Wextra -Wdeclaration-after-statement -Wno-unused-function \
-	    -O2 -DPAC_WITH_KCB $(INC) -c src/pac.c -o $(BUILD)/pac_c89.o
+	    -O2 -DPAC_WITH_NEOSHUF $(INC) -c src/pac.c -o $(BUILD)/pac_c89.o
 	$(CC) -std=c89 -pedantic-errors -Wall -Wextra -Wdeclaration-after-statement -Wno-unused-function \
 	    -O2 -DPAC_RUNTIME_DISPATCH=0 $(INC) -c src/pac.c -o $(BUILD)/pac_c89_plain.o
 	$(CXX) -std=c++98 -Wall -Wextra -Wno-unused-function -fsyntax-only -x c++ $(INC) src/pac.c
@@ -132,7 +124,7 @@ endif
 
 build-fuzz/pac_fuzz.o: src/pac.c src/pac.h src/pac_parse.inl
 	@mkdir -p build-fuzz
-	$(FUZZ_CC) $(FUZZ_FLAGS) -fsanitize=fuzzer-no-link $(WARN) -DPAC_WITH_KCB -DPAC_VALIDATE_SEQUENCES $(INC) -c $< -o $@
+	$(FUZZ_CC) $(FUZZ_FLAGS) -fsanitize=fuzzer-no-link $(WARN) -DPAC_WITH_NEOSHUF -DPAC_VALIDATE_SEQUENCES $(INC) -c $< -o $@
 
 build-fuzz/fuzz_repack: tests/fuzz_repack.c tests/fuzz_common.h src/pac.h build-fuzz/pac_fuzz.o build-fuzz/deps/libdeps.a
 	$(FUZZ_CC) $(FUZZ_FLAGS) -fsanitize=fuzzer $(WARN) -Isrc $(INC) $< build-fuzz/pac_fuzz.o build-fuzz/deps/libdeps.a -o $@ -lm
@@ -166,7 +158,7 @@ fuzz-replay:
 
 build-fuzz/pac_cov.o: src/pac.c src/pac.h src/pac_parse.inl
 	@mkdir -p build-fuzz
-	$(FUZZ_CC) -O0 -g -fprofile-instr-generate -fcoverage-mapping $(WARN) -DPAC_WITH_KCB -DPAC_VALIDATE_SEQUENCES $(INC) -c $< -o $@
+	$(FUZZ_CC) -O0 -g -fprofile-instr-generate -fcoverage-mapping $(WARN) -DPAC_WITH_NEOSHUF -DPAC_VALIDATE_SEQUENCES $(INC) -c $< -o $@
 
 build-fuzz/cov_repack: tests/fuzz_repack.c tests/fuzz_common.h src/pac.h build-fuzz/pac_cov.o build-fuzz/cov_deps/libdeps.a
 	$(FUZZ_CC) -O1 -g -fprofile-instr-generate -fcoverage-mapping $(WARN) -DPAC_FUZZ_STANDALONE -Isrc $(INC) $< build-fuzz/pac_cov.o build-fuzz/cov_deps/libdeps.a -o $@ -lm

@@ -18,7 +18,7 @@
 #include "pac.h"
 #include "zstd.h"
 
-extern int bitshuf_encode_block(char *out, const char *in, char *scratch, size_t size,
+extern int neoshuf_encode_block(char *out, const char *in, char *scratch, size_t size,
                                 size_t elem_size);
 
 static uint64_t rng_state = 20261122ULL;
@@ -114,7 +114,7 @@ static size_t stock_encode(int codec, unsigned char *dst, const unsigned char *s
         size_t b = size - done < block ? size - done : block;
         size_t left = b % (8 * elem), nb = b - left, c = 0;
         if (nb) {
-            bitshuf_encode_block(tmp, (const char *) src + done, scratch, nb / elem, elem);
+            neoshuf_encode_block(tmp, (const char *) src + done, scratch, nb / elem, elem);
             if (codec == PAC_LZ4)
                 c = (size_t) LZ4_compress_default(tmp, (char *) dst + n + 4, (int) nb,
                                                   LZ4_compressBound((int) nb));

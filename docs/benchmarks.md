@@ -11,9 +11,9 @@ counts, gaps at 65535).  Speeds are in GB/s of uncompressed pixels (the raw data
 core, to compare with a network link or a detector's output.
 
 **Reference.**  "stock" is the usual way to write these chunks, built from the same vendored
-libraries: kcb's bit transpose, then `LZ4_compress_default` or zstd level 2 on each block.  So a
+libraries: neoshuf's bit transpose, then `LZ4_compress_default` or zstd level 2 on each block.  So a
 stock and a plane-aware encoder differ only in how the transposed block is compressed.  Every chunk
-was decoded (LZ4 or zstd, then kcb's untranspose) and compared with the pixels, and at the default
+was decoded (LZ4 or zstd, then neoshuf's untranspose) and compared with the pixels, and at the default
 block size also read back through h5py and hdf5plugin.  Decoding is timed with those same stock
 decoders; the speed of other readers will differ.
 
@@ -23,14 +23,14 @@ Ratio / encode GB/s per core:
 
 | | stock lz4, 8 kB (detector today) | plane-aware lz4, 56 kB | stock zstd level 2, 248 kB | plane-aware zstd, 248 kB |
 |---|---|---|---|---|
-| thaumatin, gaps 65535 | 21.7 / 3.31 | 22.8 / 4.45 | 50.0 / 2.29 | 67.6 / 3.28 |
-| thaumatin, gaps 0 | 27.5 / 3.71 | 25.5 / 5.72 | 62.9 / 2.54 | 79.5 / 3.99 |
-| silicon, gaps 0 | 59.7 / 4.74 | 64.9 / 7.39 | 189 / 3.46 | 257 / 5.41 |
-| silicon, gaps 65535 | 39.2 / 4.09 | 42.7 / 5.13 | 129 / 3.13 | 149 / 3.86 |
-| CeO2 uint32, gaps 0 | 4.55 / 3.79 | 4.60 / 5.83 | 4.89 / 1.89 | 5.12 / 2.88 |
-| CeO2 uint32, gaps 2^32-1 | 4.45 / 3.52 | 4.52 / 4.65 | 4.85 / 1.83 | 5.08 / 2.62 |
-| CeO2 uint16, gaps 0 | 2.31 / 2.79 | 2.32 / 3.80 | 2.45 / 1.22 | 2.57 / 1.97 |
-| CeO2 uint16, gaps 65535 | 2.26 / 2.52 | 2.28 / 3.23 | 2.44 / 1.18 | 2.55 / 1.78 |
+| thaumatin, gaps 65535 | 21.7 / 3.45 | 22.8 / 4.91 | 50.0 / 2.48 | 67.6 / 3.47 |
+| thaumatin, gaps 0 | 27.5 / 3.72 | 25.5 / 6.00 | 62.9 / 2.51 | 79.5 / 3.94 |
+| silicon, gaps 0 | 59.7 / 4.96 | 64.9 / 7.72 | 189 / 3.42 | 257 / 5.14 |
+| silicon, gaps 65535 | 39.2 / 4.23 | 42.7 / 5.62 | 129 / 3.46 | 149 / 4.23 |
+| CeO2 uint32, gaps 0 | 4.55 / 3.83 | 4.60 / 6.20 | 4.89 / 1.75 | 5.12 / 2.89 |
+| CeO2 uint32, gaps 2^32-1 | 4.45 / 3.58 | 4.52 / 5.07 | 4.85 / 1.82 | 5.08 / 2.68 |
+| CeO2 uint16, gaps 0 | 2.31 / 2.84 | 2.32 / 4.03 | 2.45 / 1.16 | 2.57 / 1.99 |
+| CeO2 uint16, gaps 65535 | 2.26 / 2.58 | 2.28 / 3.46 | 2.44 / 1.06 | 2.55 / 1.73 |
 | s3DXRD, uint32, gaps 65535 (0.1.0) | 33.0 / 4.16 | 31.1 / 6.13 | 83.5 / 2.75 | 100 / 4.44 |
 
 Plane-aware lz4 is the fastest encoder everywhere (1.1 to 1.5 times stock lz4 at 56 kB), but its
@@ -115,11 +115,19 @@ and dense data alike.
 
 ## Other machines
 
-**POWER9** (`bench/results/results_power9.json`): off x86, kcb's transpose is plain C and sets the
+**POWER9** (`bench/results/results_power9.json`, measured with kcb before the switch to neoshuf,
+which now has a VSX transpose; not re-measured): kcb's transpose was plain C there and set the
 speed.  Every encoder runs at 0.25 to 1.1 GB/s and the plane-aware ones are within 10 % of
 stock (lz4 a little slower, zstd the same or faster), so the gain is in ratio only (zstd 248 kB:
 thaumatin 67 against 50, silicon 247 against 189, CeO2 uint16 2.57 against 2.45).  There is no
-cache cliff from 8 to 512 kB, so the narrow transpose is on by default only on x86.
+cache cliff from 8 to 512 kB, so the narrow transpose is on by default only on x86 and AArch64.
+
+**Apple M2** (one performance core, Apple clang 21, not with the `bench/` scripts: a loop over
+frames in memory, 2026-12-05).  pac zstd 248 kB encodes thaumatin at 3.3 GB/s, silicon (gaps 0)
+at 4.8, three thermolysin data sets (Zenodo 1443110, Eiger X 16M) at 2.7 to 3.4 and CeO2 uint32
+at 1.5, with the same ratios as on x86.  Profiled with `sample`, the time is about one third pac's parse, one third
+zstd's entropy stage (as fast as on x86) and the rest the bit transpose and zstd's sequence
+handling.  With kcb, whose transpose is plain C on ARM, the same encoder ran at 1.6 to 2.2 GB/s.
 
 ## Reproducing
 
@@ -149,9 +157,9 @@ Python needs numpy, h5py, hdf5plugin and matplotlib.  The data: `thaumatin_9_1_0
 A working prototype, measured on four public data sets.
 
 - Parse kernels: SSE2, AVX2 and AVX-512BW on x86; VSX on POWER (little endian), tested on POWER9;
-  NEON on AArch64, which passes the tests under qemu-aarch64 and has not been run on ARM hardware.
+  NEON on AArch64, tested and profiled on an Apple M2 (see Other machines).
   The portable C path passes on x86 (64 and 32 bit), POWER9 and a 32-bit Raspberry Pi (ARMv7).
-  The narrow-transpose packing is SSE2 or plain C.  Big-endian is not tested (kcb refuses it).
+  The narrow-transpose packing is SSE2, NEON or plain C.  Big-endian is not tested.
 - Windows: the tests pass built with Visual C++ 2008 (32 bit) and VS 2019; see
   [build.md](build.md).
 - CI: Linux x86 (gcc, clang, sanitizers, an old gcc), AArch64, macOS, 32-bit x86, ARMv7 and
