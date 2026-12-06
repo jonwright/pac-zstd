@@ -848,15 +848,22 @@ static void pac_pack(unsigned char *PAC_RESTRICT out, const unsigned char *PAC_R
     }
 #elif PAC_HAVE_NEON
     /* the de-interleaving loads put the lower byte (or half) of every element in val[0] */
+    /* (named temporaries: C89 cannot subscript the array of a returned struct) */
     if (elem == 2 && keep == 1) {
-        for (; i + 16 <= n; i += 16)
-            vst1q_u8(out + i, vld2q_u8(in + 2 * i).val[0]);
+        for (; i + 16 <= n; i += 16) {
+            uint8x16x2_t v = vld2q_u8(in + 2 * i);
+            vst1q_u8(out + i, v.val[0]);
+        }
     } else if (elem == 4 && keep == 2) {
-        for (; i + 8 <= n; i += 8)
-            vst1q_u16((uint16_t *) (out + 2 * i), vld2q_u16((const uint16_t *) (in + 4 * i)).val[0]);
+        for (; i + 8 <= n; i += 8) {
+            uint16x8x2_t v = vld2q_u16((const uint16_t *) (in + 4 * i));
+            vst1q_u16((uint16_t *) (out + 2 * i), v.val[0]);
+        }
     } else if (elem == 4 && keep == 1) {
-        for (; i + 16 <= n; i += 16)
-            vst1q_u8(out + i, vld4q_u8(in + 4 * i).val[0]);
+        for (; i + 16 <= n; i += 16) {
+            uint8x16x4_t v = vld4q_u8(in + 4 * i);
+            vst1q_u8(out + i, v.val[0]);
+        }
     }
 #endif
     for (; i < n; i++)
