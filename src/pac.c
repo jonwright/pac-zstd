@@ -281,8 +281,8 @@ PAC_NO_SANITIZE static pac_parse_fn pac_parse_variant(int isa)
     }
 }
 
-/* The NEON kernel passes the tests under qemu-aarch64 (gcc 16); it has not been
- * run on ARM hardware yet.  -DPAC_NEON_DEFAULT=0 keeps the portable path. */
+/* The NEON kernel is tested under qemu-aarch64 and on an Apple M2 (AArch64 only).
+ * -DPAC_NEON_DEFAULT=0 keeps the portable path. */
 #ifndef PAC_NEON_DEFAULT
 #define PAC_NEON_DEFAULT 1
 #endif
@@ -362,8 +362,8 @@ pac_encoder *pac_create(int codec)
     if (!enc)
         return NULL;
     enc->codec = codec;
-    /* measured to help with the x86 and NEON transposes; with a portable transpose (POWER9,
-     * kcb) it was much slower, so elsewhere it is opt-in */
+    /* measured to help with the x86 and NEON transposes; on POWER9 (VSX transpose, plain C
+     * packing) it is much slower, so elsewhere it is opt-in */
     enc->narrow = PAC_X86 || PAC_HAVE_NEON;
     enc->isa = pac_best_isa();
     enc->parse = pac_parse_variant(enc->isa);
@@ -754,7 +754,8 @@ static size_t pac_encode_block(pac_encoder *enc, unsigned char *dst, size_t cap,
         return pac_emit_lz4(enc->seq, ns, enc->tmp, n, dst, cap);
     }
     if (cap < ZSTD_FRAMEHEADERSIZE_MAX)
-        return 0; /* zstd 1.5.7 ZSTD_compressSequences omits FORWARD_IF_ERROR on ZSTD_writeFrameHeader */
+        return 0; /* room for a frame header: the raw-prefix path below
+                   * writes one unchecked (zstd <= 1.5.7 also lacked the check) */
     if (!pac_ensure_wl(enc, n)) /* the window must reach one plane back, whatever zstd would pick */
         return 0;
     if (n >= 8192 && plane >= 2048 && zero_from > 0) {

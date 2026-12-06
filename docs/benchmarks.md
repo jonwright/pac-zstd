@@ -99,14 +99,14 @@ bytes that cross it, the lz4 chunks:
 
 **8-bit at 1.1 kHz** (Eiger2 4M: 4.9 GB/s).  There is no real 8-bit data on Zenodo, so
 `bench_repack.py --uint8 2` divides the counts by 2 and clips at 255 (0.1 % of CeO2 pixels
-clipped).  One thread per row:
+clipped).  Repacked to zstd 248 kB, 64 frames, 2026-12-06:
 
 | frames | lz4 ratio | zstd ratio | raw GB/s, 1 thread | 4 threads |
 |---|---|---|---|---|
-| silicon / 2 (sparse) | 155 | 1604 | 7.7 | 27.2 |
-| CeO2 / 2 (dense) | 1.37 | 1.53 | 0.86 | 3.4 |
+| silicon / 2 (sparse) | 156 | 1920 | 8.7 | 31.1 |
+| CeO2 / 2 (dense) | 1.37 | 1.52 | 1.18 | 4.65 |
 
-Sparse 8-bit frames need a single core; dense ones need about 6 cores (at the pre-hybrid baseline).
+Sparse 8-bit frames need a single core; dense ones need about 5 cores.
 
 **Compute for space**: per TB of lz4 on disk, thaumatin takes 1.9 core-hours and frees 0.68 TB;
 silicon 2.8 to 3.8 core-hours for 0.73 to 0.76 TB; the s3DXRD scan 2.3 core-hours for 0.67 TB;
@@ -115,12 +115,16 @@ and dense data alike.
 
 ## Other machines
 
-**POWER9** (`bench/results/results_power9.json`, measured with kcb before the switch to neoshuf,
-which now has a VSX transpose; not re-measured): kcb's transpose was plain C there and set the
-speed.  Every encoder runs at 0.25 to 1.1 GB/s and the plane-aware ones are within 10 % of
-stock (lz4 a little slower, zstd the same or faster), so the gain is in ratio only (zstd 248 kB:
-thaumatin 67 against 50, silicon 247 against 189, CeO2 uint16 2.57 against 2.45).  There is no
-cache cliff from 8 to 512 kB, so the narrow transpose is on by default only on x86 and AArch64.
+**POWER9** (`bench/results/results_power9.json`: `bench/sweep.py` on one core of a `low-p9gpu`
+node, gcc 12.4 `-O3`, 2026-12-06, every case but s3DXRD).  neoshuf's VSX transpose runs at 3.5 to
+4 GB/s (x86: 12 to 15), with only a small (5 to 8 %) dip where a bit plane is a multiple of 4096
+bytes.  Every encoder runs at 0.5 to 2.2 GB/s, 1.2 to 2.2 times faster than with kcb's plain C
+transpose, and the ratios are the same as on x86.  But the speed gain is smaller than on x86: pac
+zstd is 1.2 to 1.5 times faster than stock zstd level 2 on the dense frames (CeO2), and 0.83 to
+1.02 times its speed on the sparse ones; pac lz4 runs at 0.7 to 0.9 times stock lz4 (56 kB).  The
+repack (lz4 8 kB to zstd 248 kB) does 0.7 to 1.5 GB/s of pixels.  The narrow transpose stays off
+by default there: its packing is plain C off x86 and AArch64, and turning it on made pac zstd 1.1
+to 4.5 times slower in a quick check.
 
 **Apple M2** (one performance core, Apple clang 21, not with the `bench/` scripts: a loop over
 frames in memory, 2026-12-05).  pac zstd 248 kB encodes thaumatin at 3.3 GB/s, silicon (gaps 0)

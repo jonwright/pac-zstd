@@ -99,7 +99,7 @@ Each line is one method at block sizes from 8 kB to 496 kB; the arrows mark the 
 `LZ4_compress_default` or zstd level 2 on each block after the same bit transpose; the star is
 stock lz4 with 8 kB blocks, the format detectors write today.
 
-- **Encode**: the bit transpose alone (dashed line) runs at 11 to 12 GB/s, 2 to 9 times faster
+- **Encode**: the bit transpose alone (dashed line) runs at 12 to 15 GB/s, 3 to 9 times faster
   than the plane-aware zstd encoder: most of the time goes into the parse and zstd's entropy
   coding (Huffman), above all on dense frames.
 - **Decode** (the stock decoders): plane-aware zstd chunks decode at 3.5 to 8 GB/s, 0.9 to 1.3
@@ -193,7 +193,8 @@ see [docs/build.md](docs/build.md).
   on noisy frames (CeO2); not for structured planes (it would double thaumatin's literals).  zstd
   has no call that accepts a table, so this means writing the literal and sequence sections of
   the zstd block ourselves; the decoders stay stock.
-- NEON on ARM hardware; a 32-bit ARM NEON kernel; SIMD for the narrow-transpose packing off x86.
+- A 32-bit ARM (ARMv7) NEON parse kernel (ARMv7 runs the portable C path today); VSX for the
+  narrow-transpose packing (on POWER9 pac is no faster than stock on sparse frames).
 - A GPU encoder: the parse is two compares and a prefix scan, and the LZ4 output can be laid out
   with a prefix sum.
 
