@@ -16,9 +16,9 @@
 #include "pac.h"
 #include "zstd.h"
 
-extern int bitshuf_encode_block(char *out, const char *in, char *scratch, size_t size,
+extern int neoshuf_encode_block(char *out, const char *in, char *scratch, size_t size,
                                 size_t elem_size);
-extern int bitshuf_decode_block(char *out, const char *in, char *scratch, size_t size,
+extern int neoshuf_decode_block(char *out, const char *in, char *scratch, size_t size,
                                 size_t elem_size);
 
 static uint64_t fuzz_be(const unsigned char *p, int n)
@@ -98,7 +98,7 @@ static long fuzz_ref_decode(int codec, const unsigned char *c, size_t csize, siz
             if (got != nb)
                 goto bad;
             pos += cs;
-            bitshuf_decode_block((char *) out + done, tmp, scratch, nb / elem, elem);
+            neoshuf_decode_block((char *) out + done, tmp, scratch, nb / elem, elem);
         }
         if (left) {
             if (csize - pos < left)
@@ -160,7 +160,7 @@ static size_t fuzz_stock_encode(int codec, unsigned char *dst, size_t dst_cap,
             }
             if (dst_cap - n < 4 || dst_cap - n - 4 < cbound)
                 goto bad;
-            bitshuf_encode_block(tmp, (const char *) src + done, scratch, nb / elem, elem);
+            neoshuf_encode_block(tmp, (const char *) src + done, scratch, nb / elem, elem);
             if (codec == PAC_LZ4) {
                 int r = LZ4_compress_default(tmp, (char *) dst + n + 4, (int) nb,
                                              (int) (dst_cap - n - 4));

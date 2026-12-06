@@ -4,7 +4,7 @@
     python3 bench/plot_levels.py                   # docs/levels.png, from that file
 
 Three files, each as uint16 and as uint32 (values cast, not rescaled; gaps as written), 248 kB
-blocks for both.  Stock = kcb bit transpose, then ZSTD_compressCCtx at the level, per block.
+blocks for both.  Stock = neoshuf bit transpose, then ZSTD_compressCCtx at the level, per block.
 Detector gaps are the type's maximum, 2^n-1 (as sweep.py "max"): the ID11 masked pixels, and
 thaumatin's own 65535 (4294967295 in the uint32 case).
 Encode speed: best of 3 passes over the frames (1 pass from level 16), MB/s of pixels, one core.

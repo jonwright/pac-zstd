@@ -18,7 +18,7 @@
 #define PAC_LZ4 1
 #define PAC_ZSTD 2
 
-extern int bitshuf_decode_block(char *out, const char *in, char *scratch, size_t size,
+extern int neoshuf_decode_block(char *out, const char *in, char *scratch, size_t size,
                                 size_t elem_size);
 
 static char g_cur_case[256] = "(none)";
@@ -561,7 +561,7 @@ static int verify_case(const char *name, uint32_t codec, uint32_t elem, uint32_t
                 }
             }
             pos += cs;
-            bitshuf_decode_block((char *) out + done, (const char *) tmp, (char *) scratch,
+            neoshuf_decode_block((char *) out + done, (const char *) tmp, (char *) scratch,
                                  nb / elem, elem);
         }
         if (left) {

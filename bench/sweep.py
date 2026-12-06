@@ -12,17 +12,17 @@ With --only, the other cases already in the results file are kept.
 
 For each case and block size, four encoders write the same frames as bitshuffle HDF5 chunks:
 
-    stock lz4 / stock zstd-2   kcb bit transpose, then LZ4_compress_default / ZSTD level 2 per block
+    stock lz4 / stock zstd-2   neoshuf bit transpose, then LZ4_compress_default / ZSTD level 2 per block
     pac lz4 / pac zstd         this library
 
 All from the libraries vendored here (bench/ref_codec.c), so the pairs differ only in how the
-transposed block is compressed.  Every chunk is decoded (LZ4 or zstd, then kcb's untranspose) and
+transposed block is compressed.  Every chunk is decoded (LZ4 or zstd, then neoshuf's untranspose) and
 compared with the pixels; at the default block sizes the pac chunks are also written to an HDF5
 file and read back with h5py + hdf5plugin.  Speeds are the best of 3 passes over the frames, held
-in memory, on one core.  Decoding is timed too, with the stock decoders (LZ4 or zstd, then kcb's
+in memory, on one core.  Decoding is timed too, with the stock decoders (LZ4 or zstd, then neoshuf's
 untranspose).
 
-The bit transpose alone (kcb, block by block, as every encoder above does it) is timed at every
+The bit transpose alone (neoshuf, block by block, as every encoder above does it) is timed at every
 block size: the ceiling for any bitshuffle encoder.
 
 Transcoding: each frame as stock lz4 with 8 kB blocks (what the detector software writes) to zstd

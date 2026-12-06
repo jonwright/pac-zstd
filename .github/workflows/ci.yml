@@ -106,10 +106,10 @@ jobs:
         run: |
           for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" ${{ matrix.arch }} >nul
           mkdir build
-          cl /nologo /O2 /W3 /c /Fobuild\ /DPAC_WITH_KCB /Ithird_party\zstd\lib /Ithird_party\lz4\lib src\pac.c || exit /b 1
+          cl /nologo /O2 /W3 /c /Fobuild\ /DPAC_WITH_NEOSHUF /Ithird_party\zstd\lib /Ithird_party\lz4\lib src\pac.c || exit /b 1
           cl /nologo /O2 /c /Fobuild\ third_party\lz4\lib\lz4.c || exit /b 1
           cl /nologo /O2 /c /Fobuild\ /DZSTD_DISABLE_ASM=1 /DZSTD_LEGACY_SUPPORT=0 third_party\zstd\lib\common\*.c third_party\zstd\lib\compress\*.c third_party\zstd\lib\decompress\*.c || exit /b 1
-          cl /nologo /O2 /std:c11 /c /Fobuild\ third_party\kcb\src\bitshuffle.c || exit /b 1
+          cl /nologo /O2 /std:c11 /c /Fobuild\ /Ithird_party\neoshuf\include /Ithird_party\neoshuf\src third_party\neoshuf\src\neoshuf.c || exit /b 1
           cl /nologo /O2 /W3 /Isrc /Ithird_party\zstd\lib /Ithird_party\lz4\lib tests\test_pac.c build\*.obj /Febuild\test_pac.exe || exit /b 1
           build\test_pac.exe 1 20 quick
 

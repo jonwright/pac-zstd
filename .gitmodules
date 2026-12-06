@@ -4,6 +4,6 @@
 [submodule "third_party/zstd"]
 	path = third_party/zstd
 	url = https://github.com/facebook/zstd
-[submodule "third_party/kcb"]
-	path = third_party/kcb
-	url = https://github.com/kalcutter/bitshuffle
+[submodule "third_party/neoshuf"]
+	path = third_party/neoshuf
+	url = https://github.com/jonwright/neoshuf

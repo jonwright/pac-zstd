@@ -40,7 +40,8 @@ extern "C" {
 typedef struct pac_encoder pac_encoder;
 
 /* The bit transpose of `size` elements of `elem_size` bytes, as
- * bitshuf_encode_block() of https://github.com/kalcutter/bitshuffle:
+ * bitshuf_encode_block() of https://github.com/kalcutter/bitshuffle
+ * (and neoshuf_encode_block() of https://github.com/jonwright/neoshuf):
  * returns 0 on success.  `scratch` holds size * elem_size bytes. */
 typedef int (*pac_transpose_fn)(char *out, const char *in, char *scratch, size_t size,
                                 size_t elem_size);
@@ -50,13 +51,13 @@ typedef int (*pac_transpose_fn)(char *out, const char *in, char *scratch, size_t
 pac_encoder *pac_create(int codec);
 void pac_free(pac_encoder *enc);
 
-/* 1 (the default on x86, 0 elsewhere): when the upper bytes of every pixel of a block are zero
+/* 1 (the default on x86 and AArch64, 0 elsewhere): when the upper bytes of every pixel of a block are zero
  * (uint32 counts below 65536, ...) only the lower bytes are transposed.
  * The chunk is the same either way. */
 void pac_set_narrow(pac_encoder *enc, int on);
 
-/* The transpose used by pac_compress_chunk.  The default is kcb's
- * bitshuf_encode_block if the library was built with it, else none. */
+/* The transpose used by pac_compress_chunk.  The default is
+ * neoshuf_encode_block (https://github.com/jonwright/neoshuf) if the library was built with it, else none. */
 void pac_set_transpose(pac_encoder *enc, pac_transpose_fn fn);
 
 /* An upper bound of the chunk for src_size bytes, or 0 if the arguments are

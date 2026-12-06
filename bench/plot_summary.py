@@ -106,7 +106,7 @@ def encode_or_decode(ax, c, speed):
                label="detector format today:\nstock lz4, 8 kB")
     if speed == "enc_gpix":
         tr = gbs(c, pick(c["transpose"], default["zstd"])["gpix"])
-        ax.axvline(tr, color=MUTED, ls="--", lw=1.1, zorder=1, label="bit transpose alone (kcb)")
+        ax.axvline(tr, color=MUTED, ls="--", lw=1.1, zorder=1, label="bit transpose alone (neoshuf)")
         xs.append(tr)
     xmax, yr = limits(ax, xs, ys)
     arrow(ax, c, pick(c["sweep"], default["zstd"], encoder="pac zstd"), speed, "PAC zstd\n%d kB" % default["zstd"],
@@ -153,7 +153,7 @@ H = fig.get_figheight()
 fig.suptitle("Compression ratio against speed, one core (up and to the right is better)", x=0.01, y=1 - 0.15 / H,
              ha="left", va="top", fontsize=12, fontweight="bold")
 fig.text(0.01, 1 - 0.5 / H,
-         "%s, frames in memory, the same bit transpose (kcb) for all.  Each line joins one method's block sizes, "
+         "%s, frames in memory, the same bit transpose (neoshuf) for all.  Each line joins one method's block sizes, "
          "8 to 496 kB,\nleaving out those whose bit planes are a multiple of 4096 bytes (the transpose is slow there).  Measured %s, pac %s."
          % (R["machine"], R["date"], R["version"]), fontsize=7.5, color=MUTED, va="top")
 fig.subplots_adjust(left=0.045, right=0.835, top=1 - 1.25 / H, bottom=0.45 / H, hspace=0.38, wspace=0.22)

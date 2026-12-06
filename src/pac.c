@@ -3,7 +3,7 @@
  *
  * Written in the C89 subset that old MSVC accepts (declarations first, no
  * inline / restrict keywords, no // comments), with 64-bit integers.
- * The instruction sets are compiled as in kcb's bitshuffle.c: one copy of the
+ * The instruction sets are compiled as in kcb's bitshuffle.c (kalcutter/bitshuffle): one copy of the
  * kernel per set, with a target attribute where the compiler has them
  * (GCC, clang), else only what the compile flags allow (MSVC: /arch).  The
  * choice is made once per encoder with __builtin_cpu_supports, and kept in a
@@ -322,8 +322,8 @@ struct pac_encoder {
     ZSTD_Sequence *seq;
 };
 
-#if defined(PAC_WITH_KCB)
-extern int bitshuf_encode_block(char *out, const char *in, char *scratch, size_t size,
+#if defined(PAC_WITH_NEOSHUF)
+extern int neoshuf_encode_block(char *out, const char *in, char *scratch, size_t size,
                                 size_t elem_size);
 #endif
 
@@ -362,13 +362,13 @@ pac_encoder *pac_create(int codec)
     if (!enc)
         return NULL;
     enc->codec = codec;
-    /* measured to help with kcb's SIMD transposes; with its portable transpose (POWER9) it is
-     * much slower, so off x86 it is opt-in */
-    enc->narrow = PAC_X86;
+    /* measured to help with the x86 and NEON transposes; with a portable transpose (POWER9,
+     * kcb) it was much slower, so elsewhere it is opt-in */
+    enc->narrow = PAC_X86 || PAC_HAVE_NEON;
     enc->isa = pac_best_isa();
     enc->parse = pac_parse_variant(enc->isa);
-#if defined(PAC_WITH_KCB)
-    enc->transpose = bitshuf_encode_block;
+#if defined(PAC_WITH_NEOSHUF)
+    enc->transpose = neoshuf_encode_block;
 #endif
     if (codec == PAC_ZSTD) {
         enc->cctx = pac_make_cctx(0);
@@ -846,6 +846,25 @@ static void pac_pack(unsigned char *PAC_RESTRICT out, const unsigned char *PAC_R
                              _mm_packus_epi16(_mm_packs_epi32(a, b), _mm_packs_epi32(c, d)));
         }
     }
+#elif PAC_HAVE_NEON
+    /* the de-interleaving loads put the lower byte (or half) of every element in val[0] */
+    /* (named temporaries: C89 cannot subscript the array of a returned struct) */
+    if (elem == 2 && keep == 1) {
+        for (; i + 16 <= n; i += 16) {
+            uint8x16x2_t v = vld2q_u8(in + 2 * i);
+            vst1q_u8(out + i, v.val[0]);
+        }
+    } else if (elem == 4 && keep == 2) {
+        for (; i + 8 <= n; i += 8) {
+            uint16x8x2_t v = vld2q_u16((const uint16_t *) (in + 4 * i));
+            vst1q_u16((uint16_t *) (out + 2 * i), v.val[0]);
+        }
+    } else if (elem == 4 && keep == 1) {
+        for (; i + 16 <= n; i += 16) {
+            uint8x16x4_t v = vld4q_u8(in + 4 * i);
+            vst1q_u8(out + i, v.val[0]);
+        }
+    }
 #endif
     for (; i < n; i++)
         memcpy(out + keep * i, in + elem * i, keep);
@@ -866,13 +885,38 @@ static size_t pac_transpose(pac_encoder *enc, const unsigned char *in, size_t n,
          * folded to one element */
         const size_t words = n * elem / 8;
         pac_u64 o0 = 0, o1 = 0, v = 0;
-        size_t i;
-        for (i = 0; i + 2 <= words; i += 2) {
-            o0 |= pac_load64(in + 8 * i);
-            o1 |= pac_load64(in + 8 * i + 8);
+        size_t i = 0;
+#if PAC_HAVE_NEON
+        /* 4 kB at a time, stopping once the top byte of an element is set: then nothing can be
+         * dropped (detector gaps at 2^n-1 do that within the first row).  Measured +5% on an
+         * Apple M2 for such frames; on x86 (gcc) the plain loop below was faster. */
+        const pac_u64 top = elem == 2 ? ((pac_u64) 0xff00ff00UL << 32 | 0xff00ff00UL)
+                          : elem == 4 ? ((pac_u64) 0xff000000UL << 32 | 0xff000000UL)
+                                      : (pac_u64) 0xff000000UL << 32;
+        while (i + 512 <= words && !((o0 | o1) & top)) {
+            uint8x16_t a = vdupq_n_u8(0), b = a, c = a, d = a;
+            const unsigned char *p = in + 8 * i, *e = p + 4096;
+            for (; p < e; p += 64) {
+                a = vorrq_u8(a, vld1q_u8(p));
+                b = vorrq_u8(b, vld1q_u8(p + 16));
+                c = vorrq_u8(c, vld1q_u8(p + 32));
+                d = vorrq_u8(d, vld1q_u8(p + 48));
+            }
+            a = vorrq_u8(vorrq_u8(a, b), vorrq_u8(c, d));
+            o0 |= vgetq_lane_u64(vreinterpretq_u64_u8(a), 0);
+            o1 |= vgetq_lane_u64(vreinterpretq_u64_u8(a), 1);
+            i += 512;
         }
-        if (i < words)
-            o0 |= pac_load64(in + 8 * i);
+        if (!((o0 | o1) & top))
+#endif
+        {
+            for (; i + 2 <= words; i += 2) {
+                o0 |= pac_load64(in + 8 * i);
+                o1 |= pac_load64(in + 8 * i + 8);
+            }
+            if (i < words)
+                o0 |= pac_load64(in + 8 * i);
+        }
         o0 |= o1;
         for (i = 0; i < 8; i += elem)
             v |= o0 >> (8 * i);

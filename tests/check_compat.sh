@@ -2,7 +2,7 @@
 # External decoder compatibility for pac-zstd "compat" chunks.
 #
 # Generates a corpus with tests/gen_compat_corpus, then verifies that every chunk can be decoded by
-# external libraries via bitshuffle 0.4.0 / kcb + LZ4_decompress_safe, and by independent pure-Go
+# external libraries via bitshuffle 0.4.0 / neoshuf + LZ4_decompress_safe, and by independent pure-Go
 # decoders (klauspost/compress/zstd + pierrec/lz4/v4).
 #
 # Two modes:
@@ -127,20 +127,20 @@ if [ -n "$ZSTD_VERSIONS" ] && { [ "$ZSTD_VERSIONS" = "$BSHUF_ZSTD_PIN" ] || echo
     fi
 fi
 
-# --- lz4 sweep (kcb bitshuffle + lz4@VER via LZ4_decompress_safe) ---
+# --- lz4 sweep (neoshuf + lz4@VER via LZ4_decompress_safe) ---
 for W in $LZ4_VERSIONS; do
     L4DIR="$SRC_DIR/lz4-$W"
     fetch_tarball "lz4-$W" "https://github.com/lz4/lz4/archive/$(lz4_ref "$W").tar.gz" || { echo "lz4 v$W: BUILD FAILED (fetch)"; FAILED=1; continue; }
     BIN="$COMPAT_DIR/verify_lz4_$W"
     if [ ! -f "$BIN" ] || [ -n "${FORCE:-}" ]; then
-        echo "Building verify_lz4_$W (lz4 v$W + kcb bitshuffle)..."
+        echo "Building verify_lz4_$W (lz4 v$W + neoshuf)..."
         "$CC" -O2 -I"$L4DIR/lib" -c "$L4DIR/lib/lz4.c" -o "$COMPAT_DIR/lz4_${W}.o"
-        "$CC" -O2 -std=gnu99 -c third_party/kcb/src/bitshuffle.c -o "$COMPAT_DIR/kcb.o"
+        "$CC" -O2 -std=c99 -Ithird_party/neoshuf/include -Ithird_party/neoshuf/src -c third_party/neoshuf/src/neoshuf.c -o "$COMPAT_DIR/neoshuf.o"
         "$CC" -O2 -DCOMPAT_USE_LZ4_ONLY -I"$L4DIR/lib" -Itests tests/verify_compat.c \
-            "$COMPAT_DIR/lz4_${W}.o" "$COMPAT_DIR/kcb.o" -o "$BIN" -lm || { echo "lz4 v$W: build FAIL"; FAILED=1; }
+            "$COMPAT_DIR/lz4_${W}.o" "$COMPAT_DIR/neoshuf.o" -o "$BIN" -lm || { echo "lz4 v$W: build FAIL"; FAILED=1; }
     fi
     if [ -x "$BIN" ]; then
-        OUT=$("$BIN" "$CORPUS" "lz4 v$W (kcb bitshuffle)")
+        OUT=$("$BIN" "$CORPUS" "lz4 v$W (neoshuf)")
         echo "$OUT"
         echo "$OUT" | grep -q ", 0 failures" || FAILED=1
     fi

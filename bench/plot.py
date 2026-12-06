@@ -99,7 +99,7 @@ for case, c in R["cases"].items():
     lines.append("| %s | %.3g | %.3g | %.2f | %.2f | %.3f |" % (
         case, r["ratio_lz4_8k"], r["ratio_zstd"], r["gain"], r["pixel_gb"], r["read_gb"]))
 blocks = sorted(set(t["block_kb"] for c in R["cases"].values() for t in c["transpose"]))
-lines += ["", "## The bit transpose alone (kcb, block by block), GB/s", "",
+lines += ["", "## The bit transpose alone (neoshuf, block by block), GB/s", "",
           "| test case | " + " | ".join("%d kB" % kb for kb in blocks) + " |", "|---|" + "---:|" * len(blocks)]
 for case, c in R["cases"].items():
     lines.append("| %s | " % case + " | ".join("%.1f" % gbs(c, t["gpix"]) for t in sorted(c["transpose"], key=lambda t: t["block_kb"])) + " |")
